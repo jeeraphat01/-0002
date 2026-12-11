@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CLASSROOM RANDOM PICKER</title>
+<meta name="claude:search" content="Classroom random student picker for teachers. Open the camera, press a button, and a glowing circle hops across the live video before landing on a random spot with confetti. Includes grid overlay, draw-your-own random area, no-repeat spacing, sound and timer settings. Pastel Thai-language design, similar to a spinner wheel or raffle picker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#fff;--ink:#2b2a4c;--mute:#6b6a8a;--blue:#cfe8ff;--blue-d:#5aa9f0;--purple:#e3d9ff;--purple-d:#8b6cf0;--yellow:#ffe98a;--yellow-d:#f5b800;--card:#f7f5ff;--line:#e2defa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17162b;--ink:#f1efff;--mute:#aaa8cc;--blue:#24405e;--purple:#352e63;--card:#201f3b;--line:#3a3866}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Prompt','Sarabun','Noto Sans Thai',system-ui,sans-serif;min-height:100%;padding:16px;max-width:1200px;margin:0 auto}
+header{text-align:center;margin-bottom:12px}
+h1{margin:0;font-size:clamp(1.4rem,4vw,2.4rem);font-weight:700;letter-spacing:.04em;color:var(--purple-d)}
+header p{margin:4px 0 0;font-size:clamp(1rem,2.4vw,1.4rem);color:var(--mute)}
+#stage{position:relative;width:100%;aspect-ratio:16/9;max-height:62vh;background:var(--card);border:4px solid var(--blue);border-radius:24px;overflow:hidden;touch-action:none}
+#cam,#fx{position:absolute;inset:0;width:100%;height:100%}
+#cam{object-fit:contain;background:#000}
+#cam[hidden]{display:none}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--mute);font-size:1.2rem;pointer-events:none}
+#msg{min-height:3.2em;text-align:center;margin:12px 0 4px;font-size:clamp(1.1rem,3vw,1.7rem);font-weight:700}
+#msg.err{color:#d6336c;font-weight:500;font-size:1.05rem}
+#msg.win{color:var(--yellow-d)}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0}
+button,select{font:inherit;color:var(--ink)}
+button{border:0;border-radius:18px;padding:14px 22px;font-size:1.1rem;font-weight:500;cursor:pointer;background:var(--purple);min-height:52px}
+button:active{transform:scale(.97)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--purple-d);outline-offset:2px}
+button:disabled{opacity:.5;cursor:not-allowed}
+#go{background:var(--yellow);font-size:1.4rem;font-weight:700;padding:16px 34px;color:#4a3b00}
+.b{background:var(--blue)}
+.on{box-shadow:inset 0 0 0 3px var(--purple-d)}
+details{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:12px 18px;margin-top:10px}
+summary{cursor:pointer;font-weight:700;font-size:1.1rem}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:12px}
+label{display:flex;flex-direction:column;gap:6px;font-size:1rem}
+label.chk{flex-direction:row;align-items:center;gap:10px}
+select{padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--purple-d)}
+input[type=range]{accent-color:var(--purple-d)}
+small{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>CLASSROOM RANDOM PICKER</h1>
+  <p>วันนี้ใครจะเป็นผู้โชคดี?</p>
+</header>
+
+<div id="stage">
+  <video id="cam" playsinline muted autoplay hidden></video>
+  <div id="empty">กดปุ่ม “📷 เปิดกล้อง” เพื่อเริ่มต้น</div>
+  <canvas id="fx"></canvas>
+</div>
+<div id="msg" role="status" aria-live="polite"></div>
+
+<div class="row">
+  <button id="go" disabled>🎲 สุ่มนักเรียน</button>
+  <button id="again" class="b" disabled>🔄 สุ่มอีกครั้ง</button>
+</div>
+<div class="row">
+  <button id="open" class="b">📷 เปิดกล้อง</button>
+  <button id="stop" disabled>⏹ หยุดกล้อง</button>
+  <button id="flip" disabled>🔁 เปลี่ยนกล้อง</button>
+  <button id="reset">รีเซ็ต</button>
+</div>
+
+<details>
+  <summary>⚙️ ตั้งค่าและกำหนดพื้นที่สุ่ม</summary>
+  <div class="set">
+    <label>ระยะเวลาการสุ่ม
+      <select id="dur"><option value="2">2 วินาที</option><option value="3" selected>3 วินาที</option><option value="5">5 วินาที</option><option value="0">เรียลไทม์ (กดหยุดเอง)</option></select>
+    </label>
+    <label>พื้นที่ที่ใช้สุ่ม
+      <select id="mode"><option value="all">ทั้งภาพกล้อง</option><option value="custom">เฉพาะพื้นที่ที่กำหนด</option></select>
+    </label>
+    <label>ระยะห่างขั้นต่ำระหว่างตำแหน่ง: <b id="mdv">8</b>%
+      <input type="range" id="md" min="0" max="20" value="8">
+    </label>
+    <label class="chk"><input type="checkbox" id="snd" checked> เปิดเสียง</label>
+    <label class="chk"><input type="checkbox" id="grid" checked> แสดงเส้น Grid</label>
+  </div>
+  <div class="row">
+    <button id="dInc" class="b">▭ ลากพื้นที่ที่จะสุ่ม</button>
+    <button id="dExc" class="b">🚫 ลากพื้นที่ที่เว้น</button>
+    <button id="zClr">ล้างพื้นที่</button>
+    <button id="hClr">ล้างประวัติการสุ่ม</button>
+  </div>
+  <small>พื้นที่สีฟ้า = สุ่มเฉพาะตรงนี้ (เลือก “เฉพาะพื้นที่ที่กำหนด”) · พื้นที่สีแดง = ไม่สุ่มตรงนี้ (กระดาน โต๊ะครู ประตู) · ลากบนภาพกล้องเพื่อสร้างกรอบ<br>
+  การป้องกันสุ่มซ้ำเป็นระดับตำแหน่งเท่านั้น ไม่ได้จดจำใบหน้า ไม่มีการบันทึกภาพหรือวิดีโอ</small>
+</details>
+
+<script>
+const $=id=>document.getElementById(id);
+const cam=$('cam'),cv=$('fx'),ctx=cv.getContext('2d'),stage=$('stage'),msg=$('msg');
+let stream=null,facing='environment',zones=[],drawMode=null,drag=null,hist=[],spin=null,spot=null,finalPt=null,parts=[],audio=null,dpr=1;
+
+function rnd(){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296}
+function say(t,c){msg.textContent=t;msg.className=c||''}
+
+/* ---------- geometry ---------- */
+function resize(){dpr=window.devicePixelRatio||1;cv.width=stage.clientWidth*dpr;cv.height=stage.clientHeight*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+function vr(){const W=stage.clientWidth,H=stage.clientHeight;
+  if(stream&&cam.videoWidth){const s=Math.min(W/cam.videoWidth,H/cam.videoHeight),w=cam.videoWidth*s,h=cam.videoHeight*s;return{x:(W-w)/2,y:(H-h)/2,w,h}}
+  return{x:0,y:0,w:W,h:H}}
+const px=(p,r)=>({x:r.x+p.x*r.w,y:r.y+p.y*r.h});
+function inZone(p,z){return p.x>=z.x&&p.x<=z.x+z.w&&p.y>=z.y&&p.y<=z.y+z.h}
+function valid(p){
+  if(zones.some(z=>z.t==='exc'&&inZone(p,z)))return false;
+  if($('mode').value==='custom'){const inc=zones.filter(z=>z.t==='inc');if(inc.length&&!inc.some(z=>inZone(p,z)))return false}
+  return true}
+function dist(a,b,r){return Math.hypot((a.x-b.x)*r.w,(a.y-b.y)*r.h)/r.w*100}
+function pick(useHist){const r=vr(),md=+$('md').value;
+  for(let i=0;i<800;i++){const p={x:rnd(),y:rnd()};
+    if(valid(p)&&(!useHist||hist.every(h=>dist(p,h,r)>=md)))return p}
+  return null}
+
+/* ---------- camera ---------- */
+async function startCam(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('เบราว์เซอร์นี้ไม่รองรับกล้อง หรือหน้าเว็บไม่ได้เปิดผ่าน HTTPS','err');return}
+  stopCam(true);
+  try{
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},audio:false})}
+    catch(e){if(e.name==='NotAllowedError')throw e;stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}
+    cam.srcObject=stream;cam.hidden=false;$('empty').hidden=true;await cam.play();
+    ['go','again','stop','flip'].forEach(i=>$(i).disabled=false);$('open').disabled=true;
+    say('กล้องพร้อมแล้ว กด “สุ่มนักเรียน” ได้เลย')
+  }catch(e){
+    stream=null;
+    const m={NotAllowedError:'ไม่ได้รับอนุญาตให้ใช้กล้อง กรุณาอนุญาตในการตั้งค่าเบราว์เซอร์',NotFoundError:'ไม่พบกล้องในอุปกรณ์นี้',NotReadableError:'กล้องถูกใช้งานโดยแอปอื่นอยู่ ปิดแอปนั้นแล้วลองใหม่'};
+    say(m[e.name]||('เปิดกล้องไม่สำเร็จ: '+(e.message||e.name)),'err')}
+}
+function stopCam(quiet){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  cam.srcObject=null;cam.hidden=true;$('empty').hidden=false;
+  if(spin)endSpin(true);finalPt=null;spot=null;
+  ['go','again','stop','flip'].forEach(i=>$(i).disabled=true);$('open').disabled=false;
+  if(!quiet)say('')}
+$('open').onclick=startCam;
+$('stop').onclick=()=>stopCam();
+$('flip').onclick=()=>{facing=facing==='user'?'environment':'user';startCam()};
+
+/* ---------- sound ---------- */
+function beep(f,d,type){if(!$('snd').checked)return;
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audio.createOscillator(),g=audio.createGain();o.type=type||'sine';o.frequency.value=f;
+    g.gain.setValueAtTime(.15,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);
+    o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+
+/* ---------- spin ---------- */
+function startSpin(){
+  if(spin&&spin.rt){stopRT();return}
+  if(!stream||spin)return;
+  if(audio&&audio.state==='suspended')audio.resume();
+  let f=pick(true),note='';
+  if(!f&&hist.length){hist=[];note='เริ่มรอบใหม่แล้ว · ';f=pick(true)}
+  if(!f){say('พื้นที่สุ่มแคบเกินไป ลองลดระยะห่างขั้นต่ำหรือขยายพื้นที่','err');return}
+  const rt=$('dur').value==='0',dur=rt?Infinity:+$('dur').value*1000,t0=performance.now();
+  finalPt=null;parts=[];
+  spot=spot||{x:.5,y:.5};
+  spin={t0,dur,rt,next:t0,final:f,target:spot};
+  $('again').disabled=true;
+  if(rt){$('go').textContent='✋ หยุดสุ่ม';say(note+'กำลังสุ่มแบบเรียลไทม์ กด “หยุดสุ่ม” เมื่อพร้อม')}
+  else{$('go').textContent='⏳ กำลังสุ่ม...';$('go').disabled=true;say(note+'กำลังสุ่ม...')}}
+function stopRT(){
+  let f=pick(true);if(!f){hist=[];f=pick(true)}
+  if(!f)f=spin.final;
+  spin.final=f;spin.rt=false;spin.dur=performance.now()-spin.t0+350;$('go').disabled=true;say('กำลังหยุด...')}
+function endSpin(cancel){
+  const s=spin;spin=null;
+  $('go').textContent='🎲 สุ่มนักเรียน';
+  if(stream){$('go').disabled=false;$('again').disabled=false}
+  if(cancel||!s)return;
+  finalPt=s.final;spot=s.final;hist.push(s.final);
+  const r=vr(),c=px(s.final,r);
+  for(let i=0;i<120;i++){const a=rnd()*Math.PI*2,v=3+rnd()*7;
+    parts.push({x:c.x,y:c.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-4,s:5+rnd()*6,c:['#ffe98a','#8b6cf0','#5aa9f0','#ff9ecb','#7ddf9c'][i%5],life:1})}
+  beep(660,.15);setTimeout(()=>beep(880,.15),130);setTimeout(()=>beep(1175,.3),260);
+  say('🎉 ได้เวลาแสดงความสามารถแล้ว!','win')}
+$('go').onclick=startSpin;$('again').onclick=startSpin;
+
+/* ---------- reset / settings ---------- */
+$('reset').onclick=()=>{if(spin)endSpin(true);hist=[];finalPt=null;spot=null;parts=[];say(stream?'รีเซ็ตแล้ว พร้อมสุ่มใหม่':'')};
+$('hClr').onclick=()=>{hist=[];say('ล้างประวัติการสุ่มแล้ว')};
+$('zClr').onclick=()=>{zones=[];setDraw(null);say('ล้างพื้นที่แล้ว กำหนดใหม่ได้เลย')};
+$('md').oninput=e=>$('mdv').textContent=e.target.value;
+function setDraw(m){drawMode=drawMode===m?null:m;$('dInc').classList.toggle('on',drawMode==='inc');$('dExc').classList.toggle('on',drawMode==='exc');stage.style.cursor=drawMode?'crosshair':'';
+  if(drawMode==='inc')$('mode').value='custom'}
+$('dInc').onclick=()=>setDraw('inc');$('dExc').onclick=()=>setDraw('exc');
+
+/* ---------- drawing zones ---------- */
+function np(e){const b=cv.getBoundingClientRect(),r=vr();
+  return{x:Math.min(1,Math.max(0,(e.clientX-b.left-r.x)/r.w)),y:Math.min(1,Math.max(0,(e.clientY-b.top-r.y)/r.h))}}
+cv.addEventListener('pointerdown',e=>{if(!drawMode)return;if(!stream){say('เปิดกล้องก่อนจึงจะกำหนดพื้นที่ได้','err');return}
+  cv.setPointerCapture(e.pointerId);const p=np(e);drag={a:p,b:p}});
+cv.addEventListener('pointermove',e=>{if(drag)drag.b=np(e)});
+cv.addEventListener('pointerup',()=>{if(!drag)return;
+  const z={t:drawMode,x:Math.min(drag.a.x,drag.b.x),y:Math.min(drag.a.y,drag.b.y),w:Math.abs(drag.a.x-drag.b.x),h:Math.abs(drag.a.y-drag.b.y)};
+  drag=null;if(z.w>.02&&z.h>.02)zones.push(z)});
+
+/* ---------- render loop ---------- */
+function rect(z,r,fill,stroke){const a=px(z,r);ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.setLineDash([10,6]);
+  ctx.fillRect(a.x,a.y,z.w*r.w,z.h*r.h);ctx.strokeRect(a.x,a.y,z.w*r.w,z.h*r.h);ctx.setLineDash([])}
+function frame(now){
+  const W=stage.clientWidth,H=stage.clientHeight,r=vr();ctx.clearRect(0,0,W,H);
+  if(stream){
+    if($('grid').checked){ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1;ctx.beginPath();
+      for(let i=1;i<8;i++){const x=r.x+r.w*i/8;ctx.moveTo(x,r.y);ctx.lineTo(x,r.y+r.h)}
+      for(let i=1;i<5;i++){const y=r.y+r.h*i/5;ctx.moveTo(r.x,y);ctx.lineTo(r.x+r.w,y)}ctx.stroke()}
+    zones.forEach(z=>z.t==='inc'?rect(z,r,'rgba(90,169,240,.18)','#5aa9f0'):rect(z,r,'rgba(230,60,100,.22)','#e63c64'));
+    if(drag){const z={x:Math.min(drag.a.x,drag.b.x),y:Math.min(drag.a.y,drag.b.y),w:Math.abs(drag.a.x-drag.b.x),h:Math.abs(drag.a.y-drag.b.y)};
+      drawMode==='inc'?rect(z,r,'rgba(90,169,240,.18)','#5aa9f0'):rect(z,r,'rgba(230,60,100,.22)','#e63c64')}
+    const R=Math.max(26,r.w*.05);
+    if(spin){
+      const el=now-spin.t0;
+      if(el>=spin.dur){endSpin()}
+      else{
+        if(now>=spin.next&&el<spin.dur-350){spin.target=pick(false)||spin.final;spin.next=now+(spin.rt?260:90+420*Math.pow(el/spin.dur,2));beep(300+rnd()*500,.06,'triangle')}
+        else if(el>=spin.dur-350)spin.target=spin.final;
+        spot.x+=(spin.target.x-spot.x)*.28;spot.y+=(spin.target.y-spot.y)*.28;
+        const c=px(spot,r);
+        for(let i=4;i>=0;i--){ctx.beginPath();ctx.arc(c.x,c.y,R*(1+i*.18),0,7);ctx.fillStyle=`rgba(255,200,40,${.1+.12*(5-i)/5})`;ctx.fill()}
+        ctx.beginPath();ctx.arc(c.x,c.y,R,0,7);ctx.lineWidth=6;ctx.strokeStyle='#ffd23f';ctx.stroke()}
+    }
+    if(finalPt&&!spin){
+      const c=px(finalPt,r),p=1+.08*Math.sin(now/180),RR=R*1.5*p;
+      ctx.beginPath();ctx.arc(c.x,c.y,RR,0,7);ctx.fillStyle='rgba(255,233,138,.28)';ctx.fill();
+      ctx.lineWidth=8;ctx.strokeStyle='#ffd23f';ctx.stroke();
+      ctx.beginPath();ctx.arc(c.x,c.y,RR+8,0,7);ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();
+      const t='🎉 คุณได้รับเลือก!',fs=Math.max(16,r.w*.026);ctx.font=`700 ${fs}px Prompt,Sarabun,sans-serif`;ctx.textAlign='center';
+      const tw=ctx.measureText(t).width+28;let ty=c.y-RR-fs-14;if(ty<4)ty=c.y+RR+10;
+      const tx=Math.min(W-tw/2-4,Math.max(tw/2+4,c.x));
+      ctx.fillStyle='#ffe98a';ctx.beginPath();ctx.roundRect(tx-tw/2,ty,tw,fs+16,14);ctx.fill();
+      ctx.fillStyle='#4a3b00';ctx.textBaseline='middle';ctx.fillText(t,tx,ty+(fs+16)/2)}
+  }
+  parts=parts.filter(p=>p.life>0);
+  parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.25;p.vx*=.99;p.life-=.008;ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s*.6);ctx.globalAlpha=1});
+  requestAnimationFrame(frame)}
+window.addEventListener('resize',resize);
+if('ResizeObserver' in window)new ResizeObserver(resize).observe(stage);
+resize();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
